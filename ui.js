@@ -372,7 +372,7 @@ let ML_PROMISE = null;
 function loadML(onStep) {
   if (!ML_PROMISE) {
     if (onStep) onStep('بنجهّز…', 2);
-    ML_PROMISE = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs');
+    ML_PROMISE = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm');
     ML_PROMISE.catch(() => { ML_PROMISE = null; });
   }
   return ML_PROMISE;
