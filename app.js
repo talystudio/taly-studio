@@ -515,7 +515,14 @@ function drawImageLayer(L) {
     ctx.clip();
     const sc = Math.max(w / rec.w, h / rec.h);
     const dw = rec.w * sc, dh = rec.h * sc;
-    ctx.drawImage(rec.img, -dw / 2, -dh / 2, dw, dh);
+    // keep the subject in the frame, not the geometric centre of the photo
+    const fx = rec.focal ? rec.focal.x : 0.5;
+    const fy = rec.focal ? rec.focal.y : 0.5;
+    let ox = -fx * dw;
+    let oy = -fy * dh;
+    ox = Math.min(0, Math.max(w - dw, ox));
+    oy = Math.min(0, Math.max(h - dh, oy));
+    ctx.drawImage(rec.img, ox, oy, dw, dh);
     ctx.restore();
     ctx.restore();
     return;
@@ -684,6 +691,40 @@ function cleanAlpha(canvas) {
   }
   x.putImageData(id, 0, 0);
   return canvas;
+}
+
+/* where is the subject? run the segmentation model on a small copy and take the
+   centre of mass of the mask, so a cover-crop can be built around the person
+   instead of the middle of the frame. */
+async function findSubjectFocal(imgId) {
+  const rec = IMGS.get(imgId);
+  if (!rec) return null;
+  const mod = await loadML();
+  const S = 384;
+  const sc = Math.min(1, S / Math.max(rec.w, rec.h));
+  const c = document.createElement('canvas');
+  c.width = Math.max(8, Math.round(rec.w * sc));
+  c.height = Math.max(8, Math.round(rec.h * sc));
+  c.getContext('2d').drawImage(rec.img, 0, 0, c.width, c.height);
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const out = await mod.removeBackground(blob, { model: 'isnet_fp16' });
+  const im = await loadImageFromBlob(out);
+  const cc = document.createElement('canvas');
+  cc.width = c.width; cc.height = c.height;
+  const x = cc.getContext('2d', { willReadFrequently: true });
+  x.drawImage(im, 0, 0, cc.width, cc.height);
+  const d = x.getImageData(0, 0, cc.width, cc.height).data;
+  let sx = 0, sy = 0, sw = 0;
+  for (let yy = 0; yy < cc.height; yy++) {
+    for (let xx = 0; xx < cc.width; xx++) {
+      const a = d[(yy * cc.width + xx) * 4 + 3];
+      if (a > 120) { sx += xx * a; sy += yy * a; sw += a; }
+    }
+  }
+  if (!sw) return null;
+  const focal = { x: (sx / sw) / cc.width, y: (sy / sw) / cc.height };
+  rec.focal = focal;
+  return focal;
 }
 
 /* ------------------------------------------------------------------- AI */
