@@ -307,7 +307,7 @@ function applyPostTemplate(imgId, headline, sub) {
   state.layers.unshift(bg);
 
   const rec = IMGS.get(imgId);
-  const marginX = 0.085, marginTop = 0.20, marginBottom = 0.145;
+  const marginX = 0.075, marginTop = 0.175, marginBottom = 0.125;
   const panelW = W * (1 - marginX * 2);
   const panelH = H * (1 - marginTop - marginBottom);
   // panel keeps the photo's own aspect, inside the box
@@ -323,15 +323,16 @@ function applyPostTemplate(imgId, headline, sub) {
   state.layers.push(L);
 
   const head = makeTextLayer(headline || 'منتج جديد');
-  head.y = H * 0.115;
-  head.size = Math.round(H * 0.055);
+  head.y = H * 0.098;
+  head.size = Math.round(H * 0.056);
+  head.rule = true;
   head.color = '#1c1a17';
   head.shadow = false;
   head.maxW = 0.82;
   state.layers.push(head);
 
   const line = makeTextLayer(sub || 'اطلبه دلوقتي — الدفع عند الاستلام');
-  line.y = H * (1 - marginBottom / 2);
+  line.y = H * (1 - marginBottom / 2.1);
   line.size = Math.round(H * 0.028);
   line.weight = 700;
   line.color = '#8a6f3d';
@@ -397,6 +398,14 @@ function drawText(L) {
     g.addColorStop(0, L.color);
     g.addColorStop(1, L.grad2 || '#c9a24b');
     fill = g;
+  }
+
+  if (L.rule) {
+    const rw = Math.min(maxW * 0.34, size * 5);
+    ctx.save();
+    ctx.fillStyle = L.ruleColor || '#c9a24b';
+    ctx.fillRect(-rw / 2, totalH / 2 + size * 0.34, rw, Math.max(2, size * 0.055));
+    ctx.restore();
   }
 
   lines.forEach((ln, i) => {
@@ -493,9 +502,9 @@ function drawImageLayer(L) {
     const r = (L.frame.radius || 0.035) * state.w;
     // soft cast shadow under the panel — never a hard rectangle
     ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,.42)';
-    ctx.shadowBlur = state.w * 0.055;
-    ctx.shadowOffsetY = state.w * 0.022;
+    ctx.shadowColor = 'rgba(0,0,0,.30)';
+    ctx.shadowBlur = state.w * 0.038;
+    ctx.shadowOffsetY = state.w * 0.012;
     ctx.fillStyle = 'rgba(0,0,0,1)';
     roundRect(ctx, -w / 2, -h / 2, w, h, r);
     ctx.fill();
