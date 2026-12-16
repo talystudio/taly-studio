@@ -24,10 +24,10 @@ body{display:flex;flex-direction:column;height:100dvh;user-select:none;-webkit-u
 header{flex:0 0 auto;display:flex;align-items:center;gap:8px;
   padding:8px 10px;padding-top:calc(8px + env(safe-area-inset-top));
   background:#111214;border-bottom:1px solid #1d1f23}
-.brand{font-weight:900;font-size:15px;line-height:1}
+.brand{font-weight:900;font-size:15px;line-height:1.2;flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand b{color:#c9a24b}
-.sizes{display:flex;gap:5px;margin-inline-start:auto}
-.chip{font-family:inherit;font-size:11.5px;padding:7px 9px;border-radius:999px;
+.sizes{display:flex;gap:5px;margin-inline-start:auto;flex:0 0 auto;overflow:visible}
+.chip{flex:0 0 auto;font-family:inherit;font-size:11.5px;line-height:1.25;padding:7px 11px;border-radius:999px;
   background:#191b1f;border:1px solid #272a2f;color:#a9adb4;cursor:pointer;white-space:nowrap}
 .chip.on{background:#c9a24b;color:#131313;border-color:#c9a24b;font-weight:700}
 .iconbtn{font-family:inherit;background:#191b1f;border:1px solid #272a2f;color:#e9e9ea;
@@ -215,7 +215,7 @@ textarea:focus,input:focus{outline:1px solid #c9a24b;border-color:#c9a24b}
 </div>
 
 <input type="file" id="fileInput" accept="image/*" multiple hidden>
-<script src="app.js?v=18"></script>
-<script src="ui.js?v=18"></script>
+<script src="app.js?v=19"></script>
+<script src="ui.js?v=19"></script>
 </body>
 </html>
