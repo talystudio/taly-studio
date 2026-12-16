@@ -598,27 +598,27 @@ function aiSheet(mode) {
     body.appendChild(presets);
 
     const goRow = el('div', 'row');
-    const go = chip('ولّد الخلفية', true, async () => {
+    const go = chip('اعمل التصميم', true, async () => {
       const p = ta.value.trim();
-      if (!p) { toast('اكتب وصف المشهد الأول'); return; }
-      state.lang = detectLang(p);
-      go.disabled = true;
-      busy(true, 'بيتولّد…');
+      if (!p) { toast('اكتب اللي عايزه الأول'); return; }
+      const ids = state.layers.filter(l => l.type === 'image').map(l => l.imgId);
+      pushUndo();
+      composeFromPrompt(p, ids);
+      commit();
+      closeSheet();
       try {
-        const id = await generateBackdrop(p, t => busy(true, t));
-        pushUndo();
-        let layer = state.layers.find(l => l.type === 'bg');
-        if (!layer) { layer = makeBg('studio'); state.layers.unshift(layer); }
-        layer.imgId = id; layer.preset = 'studio'; layer.visible = true;
+        busy(true, 'بيولّد الخلفية…');
+        const id = await generateBackdrop(p);
+        const bg = state.layers.find(l => l.type === 'bg');
+        if (bg) { bg.imgId = id; bg.preset = bg.preset || 'studio'; }
         commit();
-        closeSheet();
-        toast('الخلفية اتولدت. ضيف المنتج فوقها.');
       } catch (e) {
-        toast(e.message || 'التوليد فشل', 4200);
-      } finally { busy(false); go.disabled = false; }
+        toast('الخلفية بالـAI مش متاحة دلوقتي — التصميم اتعمل بخلفية جاهزة.', 4200);
+      } finally { busy(false); }
     });
     goRow.appendChild(go);
     body.appendChild(goRow);
+    body.appendChild(el('div', 'note', 'المشهد واللون والمقاس وترتيب الكلام كله من الوصف. الصور اللي على الكانفاس بتدخل التصميم.'));
     body.appendChild(el('div', 'note', 'الباقة المجانية بتسمح بصورة كل ٤٥ ثانية.'));
 
     /* --- headline suggestions --- */
