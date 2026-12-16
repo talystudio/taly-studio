@@ -1,6 +1,6 @@
 'use strict';
 /* ==========================================================================
-   استوديو تالي — المحرك
+   استوديو — المحرك
    Canvas design engine: layers, Arabic text, product cutout + scene compositing.
    No build step, no server, no account.
    ========================================================================== */
@@ -18,7 +18,9 @@ const FONTS = [
   { id: 'Cairo',   label: 'القاهرة', weights: [400, 600, 700, 900] },
   { id: 'Tajawal', label: 'تجوّل',   weights: [500, 700, 800] },
   { id: 'Almarai', label: 'المراعي', weights: [400, 700, 800] },
-  { id: 'Amiri',   label: 'أميري',   weights: [700] }
+  { id: 'Amiri',   label: 'أميري',   weights: [700] },
+  { id: 'Inter',   label: 'Inter',   weights: [400, 600, 700, 800] },
+  { id: 'Manrope', label: 'Manrope', weights: [400, 600, 700, 800] }
 ];
 
 const state = {
@@ -287,12 +289,15 @@ function makeImageLayer(imgId, opts) {
   }, opts || {});
 }
 function makeTextLayer(text) {
+  const lang = detectLang(text || '');
   return {
-    id: nid('tx'), type: 'text', text: text || 'اكتب العنوان هنا',
+    id: nid('tx'), type: 'text', text: text || (lang === 'en' ? 'Your headline' : 'اكتب العنوان هنا'),
     x: state.w / 2, y: state.h * 0.16, size: Math.round(state.h * 0.072),
-    font: 'Cairo', weight: 900, color: '#ffffff', align: 'center',
+    font: lang === 'en' ? 'Inter' : 'Cairo', weight: 900, color: '#ffffff',
+    align: lang === 'en' ? 'left' : 'center',
     maxW: 0.86, lh: 1.32, rot: 0, opacity: 1, visible: true,
-    stroke: 0, strokeColor: '#000000', shadow: true, grad: false, grad2: '#c9a24b', box: false
+    stroke: 0, strokeColor: '#000000', shadow: true, grad: false, grad2: '#c9a24b', box: false,
+    dir: detectLang(text) === 'en' ? 'ltr' : 'rtl'
   };
 }
 const byId = id => state.layers.find(l => l.id === id);
@@ -322,7 +327,7 @@ function applyPostTemplate(imgId, headline, sub) {
   L.y = marginTop * H + ph / 2;
   state.layers.push(L);
 
-  const head = makeTextLayer(headline || 'منتج جديد');
+  const head = makeTextLayer(headline || (state.lang === 'en' ? 'Your headline' : 'عنوان التصميم'));
   head.y = H * 0.098;
   head.size = Math.round(H * 0.056);
   head.rule = true;
@@ -331,7 +336,7 @@ function applyPostTemplate(imgId, headline, sub) {
   head.maxW = 0.82;
   state.layers.push(head);
 
-  const line = makeTextLayer(sub || 'اطلبه دلوقتي — الدفع عند الاستلام');
+  const line = makeTextLayer(sub || (state.lang === 'en' ? 'A short line underneath' : 'سطر صغير تحت'));
   line.y = H * (1 - marginBottom / 2.1);
   line.size = Math.round(H * 0.028);
   line.weight = 700;
@@ -342,6 +347,85 @@ function applyPostTemplate(imgId, headline, sub) {
 
   state.sel = L.id;
   return L;
+}
+
+/* which language is this piece of text in? Arabic script wins, otherwise Latin. */
+function detectLang(text) {
+  const t = String(text || '');
+  if (/[\u0600-\u06FF]/.test(t)) return 'ar';
+  if (/[A-Za-z]/.test(t)) return 'en';
+  return state.lang || 'ar';
+}
+
+function latinFontFor(L) {
+  return L.font === 'Cairo' || L.font === 'Tajawal' || L.font === 'Almarai' || L.font === 'Amiri' ? 'Inter' : L.font;
+}
+
+/* several references, one design: the photos share the frame instead of one
+   being the hero and the rest ignored. */
+function applyGridTemplate(imgIds, headline, sub) {
+  const W = state.w, H = state.h;
+  const ids = (imgIds || []).slice(0, 4);
+  state.layers = [];
+  state.layers.push(makeBg('studio'));
+
+  const mx = 0.072, gap = 0.026;
+  const top = 0.185, bottom = 0.13;
+  const areaW = W * (1 - mx * 2), areaH = H * (1 - top - bottom);
+  const cells = [];
+  const n = ids.length;
+
+  if (n === 2) {
+    const cw = (areaW - W * gap) / 2;
+    cells.push({ x: W * mx + cw / 2, y: H * top + areaH / 2, w: cw, h: areaH });
+    cells.push({ x: W * mx + cw + W * gap + cw / 2, y: H * top + areaH / 2, w: cw, h: areaH });
+  } else if (n === 3) {
+    const cw = (areaW - W * gap) / 2, ch = (areaH - H * gap) / 2;
+    cells.push({ x: W * mx + cw / 2, y: H * top + areaH / 2, w: cw, h: areaH });
+    cells.push({ x: W * mx + cw + W * gap + cw / 2, y: H * top + ch / 2, w: cw, h: ch });
+    cells.push({ x: W * mx + cw + W * gap + cw / 2, y: H * top + ch + H * gap + ch / 2, w: cw, h: ch });
+  } else {
+    const cw = (areaW - W * gap) / 2, ch = (areaH - H * gap) / 2;
+    for (let i = 0; i < 4; i++) {
+      cells.push({
+        x: W * mx + (i % 2) * (cw + W * gap) + cw / 2,
+        y: H * top + Math.floor(i / 2) * (ch + H * gap) + ch / 2,
+        w: cw, h: ch
+      });
+    }
+  }
+
+  ids.forEach((id, i) => {
+    const c = cells[i];
+    if (!c) return;
+    const L = makeImageLayer(id);
+    L.frame = { on: true, radius: 0.026 };
+    L.shadow = { on: false, op: 0, dy: 0 };
+    L.panel = { w: c.w, h: c.h };
+    L.x = c.x; L.y = c.y;
+    state.layers.push(L);
+  });
+
+  const head = makeTextLayer(headline || (state.lang === 'en' ? 'Your headline' : 'عنوان التصميم'));
+  head.y = H * 0.1;
+  head.size = Math.round(H * 0.05);
+  head.color = '#1c1a17';
+  head.shadow = false;
+  head.rule = true;
+  head.maxW = 0.84;
+  state.layers.push(head);
+
+  const line = makeTextLayer(sub || (state.lang === 'en' ? 'A short line underneath' : 'سطر صغير تحت'));
+  line.y = H * (1 - bottom / 2.1);
+  line.size = Math.round(H * 0.026);
+  line.weight = 700;
+  line.color = '#8a6f3d';
+  line.shadow = false;
+  line.maxW = 0.8;
+  state.layers.push(line);
+
+  state.sel = null;
+  return state.layers.filter(l => l.type === 'image')[0];
 }
 
 /* ---------------------------------------------------------------- text */
@@ -368,7 +452,7 @@ function wrapText(text, maxW) {
 
 function drawText(L) {
   ctx.save();
-  ctx.direction = 'rtl';
+  ctx.direction = (L.dir || 'rtl') === 'ltr' ? 'ltr' : 'rtl';
   ctx.textBaseline = 'middle';
   const maxW = Math.max(80, (L.maxW || .86) * state.w);
 
@@ -492,7 +576,8 @@ function drawCover(g, img, w, h) {
 function drawImageLayer(L) {
   const rec = IMGS.get(L.imgId);
   if (!rec) return;
-  const w = rec.w * L.scale, h = rec.h * L.scale;
+  const w = L.panel ? L.panel.w : rec.w * L.scale;
+  const h = L.panel ? L.panel.h : rec.h * L.scale;
   ctx.save();
   ctx.globalAlpha = L.opacity == null ? 1 : L.opacity;
   ctx.translate(L.x, L.y);
@@ -845,4 +930,4 @@ function loadProject() {
     UID = o.uid || UID;
     return true;
   } catch (e) { return false; }
-      }
+     }
