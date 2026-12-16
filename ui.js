@@ -237,10 +237,12 @@ cvs.addEventListener('pointerup', endPointer);
 cvs.addEventListener('pointercancel', endPointer);
 
 /* ------------------------------------------------------------- add image */
+let addingPhoto = false;
 $('#fileInput').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
-  if (!f) return;
+  if (!f || addingPhoto) return;
+  addingPhoto = true;
   busy(true, 'بيتفتح…');
   try {
     const im = await loadImageFromBlob(f);
@@ -263,6 +265,7 @@ $('#fileInput').addEventListener('change', async e => {
     toast(err.message || 'الصورة مش بتتفتح');
   } finally {
     busy(false);
+    addingPhoto = false;
   }
 });
 
