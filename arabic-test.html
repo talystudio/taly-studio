@@ -29,12 +29,12 @@
 <div class="wrap">
   <h1>اختبار تشكيل العربي على الكانفاس — <b>استوديو تالي</b></h1>
   <p class="sub">نفس الكلام ده مرسوم على canvas بـ fillText، مش HTML. اللي تحت بيقيس إن الحروف اتوصلت واتشكلت صح.</p>
-  <canvas id="c" width="1080" height="1500"></canvas>
+  <canvas id="c" width="1080" height="1820"></canvas>
   <div class="diag" id="diag"></div>
 </div>
 <script>
 'use strict';
-const W = 1080, H = 1500;
+const W = 1080, H = 1820;
 const cvs = document.getElementById('c');
 const ctx = cvs.getContext('2d');
 const GOLD = '#c9a24b';
@@ -90,16 +90,20 @@ function drawAll(){
   ctx.direction = 'rtl'; ctx.textAlign = 'right';
   ctx.fillText('TALY STORE', W-pad, 128);
 
-  line(SAMPLES.head, W-pad, 268, 84, 900, 'Cairo', '#ffffff');
-  line(SAMPLES.sub,  W-pad, 348, 46, 700, 'Tajawal', '#e8dcc2');
+  let hy = 268;
+  wrap(SAMPLES.head, W - pad * 2, 84, 900, 'Cairo').forEach(l => {
+    line(l, W - pad, hy, 84, 900, 'Cairo', '#ffffff');
+    hy += 96;
+  });
+  line(SAMPLES.sub,  W-pad, hy + 46, 46, 700, 'Tajawal', '#e8dcc2');
 
-  ctx.fillStyle = 'rgba(201,162,75,.45)'; ctx.fillRect(pad, 400, W-pad*2, 2);
+  ctx.fillStyle = 'rgba(201,162,75,.45)'; ctx.fillRect(pad, hy + 92, W-pad*2, 2);
 
-  line(SAMPLES.mixed, W-pad, 476, 40, 700, 'Cairo', '#ffffff');
+  line(SAMPLES.mixed, W-pad, hy + 168, 40, 700, 'Cairo', '#ffffff');
 
   // wrapped, right aligned paragraph
   const bodyW = Math.round((W - pad*2) * 0.92);
-  let y = 560;
+  let y = hy + 252;
   wrap(SAMPLES.body, bodyW, 38, 400, 'Cairo').forEach(l => {
     line(l, W-pad, y, 38, 400, 'Cairo', '#c9cbd0');
     y += 62;
