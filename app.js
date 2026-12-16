@@ -322,10 +322,21 @@ function drawText(L) {
   ctx.save();
   ctx.direction = 'rtl';
   ctx.textBaseline = 'middle';
-  ctx.font = textFont(L);
   const maxW = Math.max(80, (L.maxW || .86) * state.w);
-  const lines = wrapText(L.text, maxW);
-  const lh = L.size * (L.lh || 1.32);
+
+  // fit the block: wrap first, and if one word is still wider than the box,
+  // shrink the type until it fits rather than letting it run off the canvas
+  let size = L.size, lines = [], widest = 0;
+  for (let pass = 0; pass < 5; pass++) {
+    ctx.font = (L.weight || 700) + ' ' + Math.round(size) + 'px "' + (L.font || 'Cairo') + '", "Cairo", sans-serif';
+    lines = wrapText(L.text, maxW);
+    widest = lines.reduce((m, l) => Math.max(m, ctx.measureText(l).width), 0);
+    if (widest <= maxW || widest <= 0) break;
+    size = size * Math.max(0.55, (maxW / widest) * 0.97);
+  }
+  ctx.font = (L.weight || 700) + ' ' + Math.round(size) + 'px "' + (L.font || 'Cairo') + '", "Cairo", sans-serif';
+
+  const lh = size * (L.lh || 1.32);
   const totalH = lines.length * lh;
   ctx.translate(L.x, L.y);
   ctx.rotate(L.rot || 0);
@@ -345,20 +356,20 @@ function drawText(L) {
     const y = -totalH / 2 + lh * (i + 0.5);
     if (L.box) {
       const m = ctx.measureText(ln);
-      const bw = m.width + L.size * 0.55, bh = L.size * 1.42;
-      const bx = ctx.textAlign === 'right' ? ax - bw + L.size * 0.28
-        : ctx.textAlign === 'left' ? ax - L.size * 0.28 : ax - bw / 2;
+      const bw = m.width + size * 0.55, bh = size * 1.42;
+      const bx = ctx.textAlign === 'right' ? ax - bw + size * 0.28
+        : ctx.textAlign === 'left' ? ax - size * 0.28 : ax - bw / 2;
       ctx.save();
       ctx.fillStyle = 'rgba(10,10,10,.55)';
-      roundRect(ctx, bx, y - bh / 2, bw, bh, L.size * 0.18);
+      roundRect(ctx, bx, y - bh / 2, bw, bh, size * 0.18);
       ctx.fill();
       ctx.restore();
     }
     ctx.save();
     if (L.shadow) {
       ctx.shadowColor = 'rgba(0,0,0,.5)';
-      ctx.shadowBlur = L.size * 0.28;
-      ctx.shadowOffsetY = L.size * 0.07;
+      ctx.shadowBlur = size * 0.28;
+      ctx.shadowOffsetY = size * 0.07;
     }
     if (L.stroke) {
       ctx.lineWidth = L.stroke;
@@ -607,8 +618,8 @@ async function removeBg(imgId, tol, feather) {
   const model = backgroundModel(d, w, h);
   const T = Math.max(6, tol);
 
-  // how far each pixel is from the background it would have if nothing stood there
-  const nearBg = new Uint8Array(N);
+  // distance from the background this pixel would have if nothing stood there
+  const dist = new Float32Array(N);
   for (let y = 0; y < h; y++) {
     for (let xx = 0; xx < w; xx++) {
       const k = (y * w + xx) * 4, i = y * w + xx;
@@ -617,20 +628,41 @@ async function removeBg(imgId, tol, feather) {
         dr = d[k] - model(xx, y, 0);
         dg = d[k + 1] - model(xx, y, 1);
         db = d[k + 2] - model(xx, y, 2);
-      } else {
-        dr = dg = db = 0;
-      }
-      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-      if (dist < T) nearBg[i] = 1;
+      } else { dr = dg = db = 0; }
+      dist[i] = Math.sqrt(dr * dr + dg * dg + db * db);
     }
   }
 
-  // keep only what is reachable from the border, so a product that happens to
-  // share the background colour is not eaten from the inside
+  // luminance gradient: a product silhouette is a hard edge, a cast shadow is
+  // a soft one. Flood the background until it hits an edge, so the shadow goes
+  // with the background and the product does not get eaten from the inside.
+  const lum = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const k = i * 4;
+    lum[i] = 0.299 * d[k] + 0.587 * d[k + 1] + 0.114 * d[k + 2];
+  }
+  const grad = new Float32Array(N);
+  for (let y = 1; y < h - 1; y++) {
+    for (let xx = 1; xx < w - 1; xx++) {
+      const i = y * w + xx;
+      const gx = -lum[i - w - 1] - 2 * lum[i - 1] - lum[i + w - 1] + lum[i - w + 1] + 2 * lum[i + 1] + lum[i + w + 1];
+      const gy = -lum[i - w - 1] - 2 * lum[i - w] - lum[i - w + 1] + lum[i + w - 1] + 2 * lum[i + w] + lum[i + w + 1];
+      grad[i] = Math.sqrt(gx * gx + gy * gy) / 4;
+    }
+  }
+
+  const G = Math.max(14, 20 + tol * 0.25);
+  const passable = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    passable[i] = (dist[i] < T * 2.4 && grad[i] < G) ? 1 : 0;
+  }
+
+  // flood from the border, so only background that is actually connected to the
+  // outside counts, and stop at edges
   const mask = new Uint8Array(N);
   const q = new Int32Array(N);
   let qh = 0, qt = 0;
-  const push = i => { if (!mask[i] && nearBg[i]) { mask[i] = 1; q[qt++] = i; } };
+  const push = i => { if (!mask[i] && passable[i]) { mask[i] = 1; q[qt++] = i; } };
   for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
   for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
   while (qh < qt) {
@@ -649,7 +681,7 @@ async function removeBg(imgId, tol, feather) {
     for (let i = 1; i < w - 1; i++) {
       const k = j * w + i;
       if (!alpha[k]) continue;
-      if (!alpha[k - 1] || !alpha[k + 1] || !alpha[k - w] || !alpha[k + w]) alpha[k] = 0.3;
+      if (!alpha[k - 1] || !alpha[k + 1] || !alpha[k - w] || !alpha[k + w]) alpha[k] = 0.45;
     }
   }
   const fr = Math.max(0, feather == null ? 2 : feather);
