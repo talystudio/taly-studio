@@ -665,6 +665,18 @@ function cleanAlpha(canvas) {
       }
     }
   }
+  // shrink by two pixels: the outermost ring of a model mask is the part that
+  // carries the old background, and that ring is what reads as a halo
+  for (let pass = 0; pass < 2; pass++) {
+    const edge = [];
+    for (let k = 0; k < N; k++) {
+      if (!keep[k]) continue;
+      const px = k % w, py = (k / w) | 0;
+      if ((px > 0 && !keep[k - 1]) || (px < w - 1 && !keep[k + 1]) ||
+          (py > 0 && !keep[k - w]) || (py < h - 1 && !keep[k + w])) edge.push(k);
+    }
+    edge.forEach(k => { keep[k] = 0; });
+  }
   for (let i = 0; i < N; i++) {
     if (!keep[i]) { d[i * 4 + 3] = 0; continue; }
     const a = d[i * 4 + 3];
