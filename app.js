@@ -832,7 +832,14 @@ async function generateBackdrop(prompt, onStep) {
   const blob = await res.blob();
   lastGenAt = Date.now();
   const im = await loadImageFromBlob(blob);
-  return registerImage(im, 'خلفية AI');
+  // the free image service stamps its mark in the bottom corner; trim that band
+  const c = document.createElement('canvas');
+  c.width = im.width;
+  c.height = Math.round(im.height * 0.9);
+  c.getContext('2d').drawImage(im, 0, 0, c.width, c.height, 0, 0, c.width, c.height);
+  const cropped = new Image();
+  await new Promise(r => { cropped.onload = r; cropped.src = c.toDataURL('image/jpeg', 0.94); });
+  return registerImage(cropped, 'AI backdrop');
 }
 
 async function suggestHeadlines(topic, key) {
@@ -930,4 +937,4 @@ function loadProject() {
     UID = o.uid || UID;
     return true;
   } catch (e) { return false; }
-     }
+}
