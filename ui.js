@@ -92,6 +92,18 @@ function toggleRow(label, on, fn) {
   return row;
 }
 
+/* ------------------------------------------------------------- layout */
+function fitCanvas() {
+  const wrap = $('#stageWrap');
+  if (!wrap) return;
+  const bw = wrap.clientWidth - 20;
+  const bh = wrap.clientHeight - 20;
+  if (bw <= 0 || bh <= 0) return;
+  const s = Math.min(bw / state.w, bh / state.h);
+  cvs.style.width = Math.round(state.w * s) + 'px';
+  cvs.style.height = Math.round(state.h * s) + 'px';
+}
+
 /* ------------------------------------------------------------- sizes */
 function syncSizeChips() {
   [...$('#sizes').children].forEach(b => b.classList.toggle('on', b.dataset.size === state.sizeId));
@@ -635,4 +647,5 @@ async function boot() {
 }
 boot();
 
-window.addEventListener('resize', () => render(true));
+window.addEventListener('resize', () => { fitCanvas(); render(true); });
+window.addEventListener('orientationchange', () => setTimeout(() => { fitCanvas(); render(true); }, 250));
