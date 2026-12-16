@@ -45,7 +45,9 @@ header{flex:0 0 auto;display:flex;align-items:center;gap:8px;
   touch-action:none;background:#1a1a1a}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:10px;pointer-events:none;text-align:center;padding:30px}
-#empty h3{margin:0;font-size:16px;font-weight:700;color:#e6e6e7}
+#empty .card{background:rgba(12,12,14,.86);border:1px solid #2a2d33;border-radius:16px;
+  padding:16px 20px;max-width:290px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#empty h3{margin:0 0 6px;font-size:16px;font-weight:700;color:#f0f0f1}
 #empty p{margin:0;font-size:12.5px;color:#8b8f96;line-height:1.7;max-width:250px}
 #empty.hide{display:none}
 #busy{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
@@ -157,8 +159,10 @@ textarea:focus,input:focus{outline:1px solid #c9a24b;border-color:#c9a24b}
 <div id="stageWrap">
   <canvas id="stage" width="1080" height="1350"></canvas>
   <div id="empty">
-    <h3>ابدأ بصورة المنتج</h3>
-    <p>اضغط «صورة» تحت، وبعدها «تفريغ الخلفية» و«مشهد» — المنتج بيتحط في المشهد بضوء وظل حقيقيين.</p>
+    <div class="card">
+      <h3>ابدأ بصورة المنتج</h3>
+      <p>اضغط «صورة» تحت، وبعدها «تفريغ الخلفية» و«مشهد» — المنتج بيتحط في المشهد بضوء وظل حقيقيين.</p>
+    </div>
   </div>
   <div id="busy"><div class="spin"></div><div class="txt" id="busyTxt">شغال…</div></div>
 </div>
