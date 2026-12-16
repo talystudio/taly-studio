@@ -261,6 +261,11 @@ $('#fileInput').addEventListener('change', async e => {
     state.sel = L.id;
     commit();
     toast('التصميم جاهز. عدّل الكلام من «نص»، أو «اقصص المنتج» لو الصورة على خلفية سادة.');
+    // place the crop on the subject, not on the middle of the photo
+    progShow('بندوّر على الموضوع في الصورة…');
+    findSubjectFocal(id)
+      .then(f => { progHide(); if (f) { render(true); saveProject(); } })
+      .catch(() => progHide());
   } catch (err) {
     toast(err.message || 'الصورة مش بتتفتح');
   } finally {
