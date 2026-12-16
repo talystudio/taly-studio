@@ -140,7 +140,7 @@ function refreshCtx() {
   ctxBar.classList.add('on');
 
   if (L.type === 'image') {
-    ctxBar.appendChild(chip('تفريغ الخلفية', false, () => cutoutSheet(L)));
+    ctxBar.appendChild(chip('اقصص المنتج', false, () => cutoutSheet(L)));
     ctxBar.appendChild(chip('ظل', false, () => shadowSheet(L)));
     ctxBar.appendChild(chip('حجم ودوران', false, () => transformSheet(L)));
     ctxBar.appendChild(chip('ضوء', L.light, () => { L.light = !L.light; commit(); }));
@@ -246,11 +246,19 @@ $('#fileInput').addEventListener('change', async e => {
     const im = await loadImageFromBlob(f);
     const id = registerImage(im, f.name);
     pushUndo();
-    const L = makeImageLayer(id);
-    state.layers.push(L);
+    let L;
+    if (!state.layers.some(l => l.type === 'image')) {
+      // first photo: lay it out as a finished post, not a raw layer
+      L = applyPostTemplate(id);
+    } else {
+      L = makeImageLayer(id);
+      L.frame = { on: true, radius: 0.032 };
+      L.shadow = { on: false, op: 0, dy: 0 };
+      state.layers.push(L);
+    }
     state.sel = L.id;
     commit();
-    toast('اتضافت. دوس «تفريغ الخلفية» تشيل الأرضية.');
+    toast('التصميم جاهز. عدّل الكلام من «نص»، أو «اقصص المنتج» لو الصورة على خلفية سادة.');
   } catch (err) {
     toast(err.message || 'الصورة مش بتتفتح');
   } finally {
@@ -434,8 +442,8 @@ async function runCutout(L) {
 }
 
 function cutoutSheet(L) {
-  openSheet('تفريغ الخلفية', body => {
-    body.appendChild(el('div', 'note', 'بيشيل الخلفية من أي صورة — مش لازم خلفية سادة. أول مرة بس بينزّل موديل صغير وبيتحفظ على الموبايل.'));
+  openSheet('اقصص المنتج', body => {
+    body.appendChild(el('div', 'note', 'للصور اللي على خلفية سادة (منتج، برطمان، علبة). الصور اللايف ستايل سيبها إطار — القص بيشيل أي حاجة مش المنتج.'));
     const row = el('div', 'row');
     row.style.marginTop = '14px';
     row.appendChild(chip('نفّذ', true, () => { closeSheet(); runCutout(L); }));
