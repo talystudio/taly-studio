@@ -1,6 +1,6 @@
 'use strict';
 /* ==========================================================================
-   استوديو تالي — الواجهة
+   استوديو — الواجهة
    ========================================================================== */
 
 const $ = s => document.querySelector(s);
@@ -239,10 +239,34 @@ cvs.addEventListener('pointercancel', endPointer);
 /* ------------------------------------------------------------- add image */
 let addingPhoto = false;
 $('#fileInput').addEventListener('change', async e => {
-  const f = e.target.files && e.target.files[0];
+  const files = [...(e.target.files || [])];
   e.target.value = '';
-  if (!f || addingPhoto) return;
+  if (!files.length || addingPhoto) return;
   addingPhoto = true;
+  if (files.length > 1) {
+    try {
+      busy(true, 'بيجهّز الصور…');
+      const ids = [];
+      for (const f of files) {
+        const im = await loadImageFromBlob(f);
+        ids.push(registerImage(im, f.name));
+      }
+      pushUndo();
+      applyGridTemplate(ids);
+      commit();
+      toast('التصميم اتعمل من ' + ids.length + ' صور. عدّل الكلام من «نص».');
+      progShow('بندوّر على الموضوع في الصور…');
+      Promise.all(ids.map(id => findSubjectFocal(id).catch(() => null)))
+        .then(() => { progHide(); render(true); saveProject(); });
+    } catch (err) {
+      toast(err.message || 'الصور مش بتتفتح');
+    } finally {
+      busy(false);
+      addingPhoto = false;
+    }
+    return;
+  }
+  const f = files[0];
   busy(true, 'بيتفتح…');
   try {
     const im = await loadImageFromBlob(f);
@@ -561,7 +585,7 @@ function addText() {
 function aiSheet(mode) {
   openSheet('AI', body => {
     /* --- backdrop generation --- */
-    body.appendChild(el('div', 'note', 'اكتب المشهد اللي عايزه بالعربي، وهو يبقى الخلفية. مجاني من غير مفتاح.'));
+    body.appendChild(el('div', 'note', 'اكتب اللي عايزه — عربي أو إنجليزي، وهو يبقى الخلفية. مجاني من غير مفتاح.'));
     const ta = document.createElement('textarea');
     ta.rows = 2;
     ta.placeholder = 'مثال: خلفية خشب دافئ بإضاءة ناعمة من اليمين';
@@ -577,6 +601,7 @@ function aiSheet(mode) {
     const go = chip('ولّد الخلفية', true, async () => {
       const p = ta.value.trim();
       if (!p) { toast('اكتب وصف المشهد الأول'); return; }
+      state.lang = detectLang(p);
       go.disabled = true;
       busy(true, 'بيتولّد…');
       try {
@@ -718,7 +743,7 @@ async function boot() {
   refreshCtx();
   if (had) toast('رجّعت آخر تصميم');
   window.__ready = true;
-  document.title = 'استوديو تالي';
+  document.title = 'استوديو';
 }
 boot();
 
