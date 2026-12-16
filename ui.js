@@ -427,7 +427,16 @@ async function runCutout(L) {
       }
     });
     progSet(92, 'بينضّف الحواف…');
-    const im = await loadImageFromBlob(out);
+    let im = await loadImageFromBlob(out);
+    {
+      const cc = document.createElement('canvas');
+      cc.width = im.width; cc.height = im.height;
+      cc.getContext('2d').drawImage(im, 0, 0);
+      cleanAlpha(cc);
+      const im2 = new Image();
+      await new Promise(r => { im2.onload = r; im2.src = cc.toDataURL('image/png'); });
+      im = im2;
+    }
     pushUndo();
     const id = registerImage(im, (rec.name || 'صورة') + ' (مفصولة)');
     L.imgId = id;
