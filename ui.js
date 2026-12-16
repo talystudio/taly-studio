@@ -641,6 +641,7 @@ async function boot() {
   try { await document.fonts.ready; } catch (e) {}
   render(true);
 
+  refreshCtx();
   if (had) toast('رجّعت آخر تصميم');
   window.__ready = true;
   document.title = 'استوديو تالي';
