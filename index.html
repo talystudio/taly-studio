@@ -146,6 +146,17 @@ textarea:focus,input:focus{outline:1px solid #c9a24b;border-color:#c9a24b}
 #exModal img{max-width:92vw;max-height:64dvh;border-radius:8px;box-shadow:0 16px 40px rgba(0,0,0,.6)}
 #exModal .acts{display:flex;gap:8px}
 #exModal .tip{font-size:12px;color:#a3a7ae;text-align:center;line-height:1.7;max-width:300px}
+#prog{position:fixed;inset:0;z-index:95;background:rgba(8,8,10,.9);display:none;
+  align-items:center;justify-content:center;padding:24px}
+#prog.on{display:flex}
+#prog .pbox{width:100%;max-width:320px;background:#16181c;border:1px solid #2a2d33;
+  border-radius:16px;padding:18px;text-align:center}
+#prog .ptitle{font-size:13.5px;font-weight:700;margin-bottom:12px;color:#f0f0f1}
+#prog .pbar{height:8px;border-radius:99px;background:#23262b;overflow:hidden}
+#prog .pbar i{display:block;height:100%;width:0;background:#c9a24b;border-radius:99px;
+  transition:width .25s}
+#prog .pnote{font-size:11.5px;color:#8b8f96;line-height:1.7;margin-top:10px}
+#prog .btn{margin-top:12px;display:none}
 </style>
 </head>
 <body>
@@ -185,6 +196,15 @@ textarea:focus,input:focus{outline:1px solid #c9a24b;border-color:#c9a24b}
 
 <div id="toast"></div>
 
+<div id="prog">
+  <div class="pbox">
+    <div class="ptitle" id="progTitle">بنجهّز الموديل…</div>
+    <div class="pbar"><i id="progBar"></i></div>
+    <div class="pnote" id="progNote">أول مرة بس. الموديل بيتحمّل مرة واحدة وبيتحفظ على الموبايل، بعدها بيشتغل من غير نت.</div>
+    <button class="btn gold" id="progRetry" style="display:none">جرّب تاني</button>
+  </div>
+</div>
+
 <div id="exModal">
   <img id="exImg" alt="التصميم">
   <div class="acts">
@@ -195,7 +215,7 @@ textarea:focus,input:focus{outline:1px solid #c9a24b;border-color:#c9a24b}
 </div>
 
 <input type="file" id="fileInput" accept="image/*" hidden>
-<script src="app.js?v=5"></script>
-<script src="ui.js?v=5"></script>
+<script src="app.js?v=6"></script>
+<script src="ui.js?v=6"></script>
 </body>
 </html>
