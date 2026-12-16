@@ -618,16 +618,57 @@ function hitTest(px, py) {
 
 /* ------------------------------------------------------------ background removal */
 /* the segmentation model leaves faint speckle where the photo had a soft
-   shadow. Snap the alpha so the edge is either there or not. */
+   shadow. Snap the alpha, then keep only the solid regions: anything that is
+   not part of the product itself is dropped instead of hanging around as dust. */
 function cleanAlpha(canvas) {
+  const w = canvas.width, h = canvas.height, N = w * h;
   const x = canvas.getContext('2d', { willReadFrequently: true });
-  const id = x.getImageData(0, 0, canvas.width, canvas.height);
+  const id = x.getImageData(0, 0, w, h);
   const d = id.data;
-  for (let i = 3; i < d.length; i += 4) {
-    const a = d[i];
-    if (a < 70) d[i] = 0;
-    else if (a > 200) d[i] = 255;
-    else d[i] = Math.round((a - 70) * (255 / 130));
+  const on = new Uint8Array(N);
+  for (let i = 0; i < N; i++) {
+    const a = d[i * 4 + 3];
+    on[i] = a > 110 ? 1 : 0;
+  }
+  // keep the components that are worth keeping
+  const seen = new Uint8Array(N);
+  const q = new Int32Array(N);
+  const comps = [];
+  for (let i = 0; i < N; i++) {
+    if (!on[i] || seen[i]) continue;
+    let qh = 0, qt = 0, count = 0;
+    q[qt++] = i; seen[i] = 1;
+    while (qh < qt) {
+      const k = q[qh++]; count++;
+      const px = k % w, py = (k / w) | 0;
+      if (px > 0 && on[k - 1] && !seen[k - 1]) { seen[k - 1] = 1; q[qt++] = k - 1; }
+      if (px < w - 1 && on[k + 1] && !seen[k + 1]) { seen[k + 1] = 1; q[qt++] = k + 1; }
+      if (py > 0 && on[k - w] && !seen[k - w]) { seen[k - w] = 1; q[qt++] = k - w; }
+      if (py < h - 1 && on[k + w] && !seen[k + w]) { seen[k + w] = 1; q[qt++] = k + w; }
+    }
+    comps.push({ seed: i, count });
+  }
+  comps.sort((a, b) => b.count - a.count);
+  const keep = new Uint8Array(N);
+  const minSize = comps.length ? Math.max(comps[0].count * 0.04, 400) : 0;
+  for (const c of comps) {
+    if (c.count < minSize) continue;
+    let qh = 0, qt = 0;
+    q[qt++] = c.seed; keep[c.seed] = 1;
+    while (qh < qt) {
+      const k = q[qh++];
+      const px = k % w, py = (k / w) | 0;
+      const nb = [px > 0 ? k - 1 : -1, px < w - 1 ? k + 1 : -1, py > 0 ? k - w : -1, py < h - 1 ? k + w : -1];
+      for (const n of nb) {
+        if (n < 0 || keep[n] || !on[n]) continue;
+        keep[n] = 1; q[qt++] = n;
+      }
+    }
+  }
+  for (let i = 0; i < N; i++) {
+    if (!keep[i]) { d[i * 4 + 3] = 0; continue; }
+    const a = d[i * 4 + 3];
+    d[i * 4 + 3] = a > 200 ? 255 : Math.max(0, Math.round((a - 60) * (255 / 140)));
   }
   x.putImageData(id, 0, 0);
   return canvas;
