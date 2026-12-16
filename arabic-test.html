@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>اختبار تشكيل العربي على الكانفاس — استوديو تالي</title>
+<meta name="theme-color" content="#0e0f11">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&family=Tajawal:wght@500;700;800&family=Almarai:wght@400;700;800&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<style>
+  html,body{margin:0;background:#0e0f11;color:#f2f2f3;
+    font-family:Cairo,-apple-system,system-ui,sans-serif}
+  .wrap{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+  h1{font-size:16px;font-weight:900;margin:6px 0 2px}
+  h1 b{color:#c9a24b}
+  .sub{font-size:12px;color:#8d9198;margin:0 0 12px;line-height:1.7}
+  canvas{width:100%;height:auto;display:block;border-radius:8px;box-shadow:0 12px 34px rgba(0,0,0,.55)}
+  .diag{background:#16181c;border:1px solid #26292e;border-radius:12px;padding:12px;margin-top:14px;
+    font-size:11.5px;line-height:1.85;font-family:ui-monospace,Menlo,monospace;direction:ltr;text-align:left}
+  .diag .ok{color:#5fd08a}
+  .diag .bad{color:#ff8d8d}
+  .diag .k{color:#c9a24b}
+  .diag h4{margin:0 0 6px;font-size:12px;color:#e8e8ea;font-family:Cairo,sans-serif;direction:rtl;text-align:right}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>اختبار تشكيل العربي على الكانفاس — <b>استوديو تالي</b></h1>
+  <p class="sub">نفس الكلام ده مرسوم على canvas بـ fillText، مش HTML. اللي تحت بيقيس إن الحروف اتوصلت واتشكلت صح.</p>
+  <canvas id="c" width="1080" height="1500"></canvas>
+  <div class="diag" id="diag"></div>
+</div>
+<script>
+'use strict';
+const W = 1080, H = 1500;
+const cvs = document.getElementById('c');
+const ctx = cvs.getContext('2d');
+const GOLD = '#c9a24b';
+
+const SAMPLES = {
+  head:   'عروض الشتاء على تالي ستور',
+  sub:    '٣ قطع بـ ٥٠٠ جنيه — توصيل لكل المحافظات',
+  mixed:  'TALY-34 كارديجان مخطط — ٦٥٠ جنيه',
+  body:   'المقاسات من S لـ XL، والألوان المتاحة أسود وبيج وكحلي. الطلب على واتساب والدفع عند الاستلام.',
+  fonts:  'خصم ٢٠٪ على أول طلب',
+  lig:    'لا'
+};
+
+function bg(){
+  // black + gold studio card, same palette as the store page
+  const g = ctx.createLinearGradient(0,0,W,H);
+  g.addColorStop(0,'#141414'); g.addColorStop(.55,'#0f0f10'); g.addColorStop(1,'#171512');
+  ctx.fillStyle = g; ctx.fillRect(0,0,W,H);
+  const r = ctx.createRadialGradient(W*0.72,H*0.08,40,W*0.72,H*0.08,H*0.75);
+  r.addColorStop(0,'rgba(201,162,75,.22)'); r.addColorStop(1,'rgba(201,162,75,0)');
+  ctx.fillStyle = r; ctx.fillRect(0,0,W,H);
+  ctx.strokeStyle = 'rgba(201,162,75,.5)'; ctx.lineWidth = 3;
+  ctx.strokeRect(34,34,W-68,H-68);
+}
+
+function line(text, x, y, size, weight, family, color, align){
+  ctx.direction = 'rtl';
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = align || 'right';
+  ctx.font = weight + ' ' + size + 'px "' + family + '", Cairo, sans-serif';
+  ctx.fillStyle = color || '#fff';
+  ctx.fillText(text, x, y);
+}
+
+function wrap(text, maxW, size, weight, family){
+  ctx.font = weight + ' ' + size + 'px "' + family + '", Cairo, sans-serif';
+  const words = String(text).split(/\s+/);
+  const lines = []; let cur = '';
+  for (const w of words){
+    const t = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && cur){ lines.push(cur); cur = w; }
+    else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+function drawAll(){
+  bg();
+  const pad = 92;
+
+  ctx.font = '700 26px Cairo, sans-serif'; ctx.fillStyle = GOLD;
+  ctx.direction = 'rtl'; ctx.textAlign = 'right';
+  ctx.fillText('TALY STORE', W-pad, 128);
+
+  line(SAMPLES.head, W-pad, 268, 84, 900, 'Cairo', '#ffffff');
+  line(SAMPLES.sub,  W-pad, 348, 46, 700, 'Tajawal', '#e8dcc2');
+
+  ctx.fillStyle = 'rgba(201,162,75,.45)'; ctx.fillRect(pad, 400, W-pad*2, 2);
+
+  line(SAMPLES.mixed, W-pad, 476, 40, 700, 'Cairo', '#ffffff');
+
+  // wrapped, right aligned paragraph
+  const bodyW = Math.round((W - pad*2) * 0.92);
+  let y = 560;
+  wrap(SAMPLES.body, bodyW, 38, 400, 'Cairo').forEach(l => {
+    line(l, W-pad, y, 38, 400, 'Cairo', '#c9cbd0');
+    y += 62;
+  });
+
+  // four families, same string
+  ctx.fillStyle = 'rgba(201,162,75,.45)'; ctx.fillRect(pad, y+24, W-pad*2, 2);
+  y += 96;
+  ctx.font = '700 24px Cairo, sans-serif'; ctx.fillStyle = '#8d9198';
+  ctx.direction='rtl'; ctx.textAlign='right';
+  ctx.fillText('نفس الجملة بأربع خطوط', W-pad, y-24);
+  const fams = [['Cairo',900],['Tajawal',800],['Almarai',800],['Amiri',700]];
+  fams.forEach(([f,w],i) => {
+    line(SAMPLES.fonts, W-pad, y + 62 + i*78, 54, w, f, '#ffffff');
+  });
+
+  // the failure mode, drawn on purpose: character by character
+  const fy = y + 62 + fams.length*78 + 66;
+  ctx.fillStyle = 'rgba(255,141,141,.5)'; ctx.fillRect(pad, fy-56, W-pad*2, 2);
+  ctx.font = '700 24px Cairo, sans-serif'; ctx.fillStyle = '#ff8d8d';
+  ctx.direction='rtl'; ctx.textAlign='right';
+  ctx.fillText('غلط — رسم حرف حرف (الحروف بتفك)', W-pad, fy-16);
+  ctx.direction='rtl'; ctx.textAlign='right'; ctx.fillStyle='#ff9d9d';
+  ctx.font = '800 54px Cairo, sans-serif';
+  const broken = 'خصم ٢٠٪';
+  let bx = W-pad;
+  for (const ch of broken){
+    ctx.fillText(ch, bx, fy+52);
+    bx -= ctx.measureText(ch).width + 2;
+  }
+
+  ctx.font = '600 24px Cairo, sans-serif'; ctx.fillStyle = '#6f7378'; ctx.direction='rtl'; ctx.textAlign='center';
+  ctx.fillText('استوديو تالي — اختبار تشكيل العربي على الكانفاس', W/2, H-56);
+}
+
+function measureProof(){
+  const mk = (size,weight,fam) => { ctx.font = weight+' '+size+'px "'+fam+'", Cairo, sans-serif'; };
+  const out = [];
+
+  mk(84,900,'Cairo');
+  const whole = ctx.measureText(SAMPLES.head).width;
+  let parts = 0;
+  for (const ch of SAMPLES.head) parts += ctx.measureText(ch).width;
+  const shaped = Math.abs(whole - parts) > 2;
+
+  mk(84,900,'Cairo');
+  const lig = ctx.measureText(SAMPLES.lig).width;
+  const l = ctx.measureText('ل').width, a = ctx.measureText('ا').width;
+
+  const fams = [['Cairo',900],['Tajawal',800],['Almarai',800],['Amiri',700]];
+  const loaded = fams.map(([f,w]) => [f, document.fonts.check(w+' 40px "'+f+'"')]);
+
+  out.push(['<span class="k">canvas</span> ' + cvs.width + '×' + cvs.height + '  (fillText, direction=rtl)']);
+  out.push(['<span class="k">joined+shaped</span> whole=' + whole.toFixed(1) + 'px  sum-of-chars=' + parts.toFixed(1) +
+            'px  → ' + (shaped ? '<span class="ok">PASS (حروف متوصلة)</span>' : '<span class="bad">FAIL (مفكوكة)</span>')]);
+  out.push(['<span class="k">lam-alef</span> "لا"=' + lig.toFixed(1) + 'px  "ل"+"ا"=' + (l+a).toFixed(1) +
+            'px  → ' + (lig < (l+a) - 2 ? '<span class="ok">PASS (ligature)</span>' : '<span class="bad">FAIL</span>')]);
+  out.push(['<span class="k">fonts</span> ' + loaded.map(([f,ok]) => f + ':' + (ok?'<span class="ok">ok</span>':'<span class="bad">missing</span>')).join('  ')]);
+  out.push(['<span class="k">rtl order</span> textAlign=right, x=' + (W-92) + ' — أول حرف على اليمين (شوف الصورة)']);
+  return out;
+}
+
+async function boot(){
+  const need = ['900 40px Cairo','700 40px Cairo','400 40px Cairo','800 40px Tajawal','700 40px Tajawal',
+                '800 40px Almarai','700 40px Amiri'];
+  try { await Promise.all(need.map(f => document.fonts.load(f))); } catch(e){}
+  try { await document.fonts.ready; } catch(e){}
+  drawAll();
+  const rows = measureProof();
+  document.getElementById('diag').innerHTML =
+    '<h4>القياسات (اتنفذت في المتصفح ده)</h4>' + rows.map(r => '<div>' + r[0] + '</div>').join('') +
+    '<div style="margin-top:6px;color:#6f7378">' + navigator.userAgent.replace(/\) .*/,'') + '</div>';
+  document.title = 'READY — اختبار العربي';
+  window.__ready = true;
+}
+boot();
+</script>
+</body>
+</html>
