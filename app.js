@@ -617,6 +617,22 @@ function hitTest(px, py) {
 }
 
 /* ------------------------------------------------------------ background removal */
+/* the segmentation model leaves faint speckle where the photo had a soft
+   shadow. Snap the alpha so the edge is either there or not. */
+function cleanAlpha(canvas) {
+  const x = canvas.getContext('2d', { willReadFrequently: true });
+  const id = x.getImageData(0, 0, canvas.width, canvas.height);
+  const d = id.data;
+  for (let i = 3; i < d.length; i += 4) {
+    const a = d[i];
+    if (a < 70) d[i] = 0;
+    else if (a > 200) d[i] = 255;
+    else d[i] = Math.round((a - 70) * (255 / 130));
+  }
+  x.putImageData(id, 0, 0);
+  return canvas;
+}
+
 /* ------------------------------------------------------------------- AI */
 const POLLI = 'https://image.pollinations.ai/prompt/';
 let lastGenAt = 0;
