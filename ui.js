@@ -418,7 +418,7 @@ async function runCutout(L) {
     const blob = await new Promise(r => rec.img.toBlob(r, 'image/png'));
     progSet(35, 'الموديل شغال على الصورة…');
     const out = await mod.removeBackground(blob, {
-      model: 'isnet_quint8',
+      model: 'isnet_fp16',
       progress: (key, cur, tot) => {
         if (!tot) return;
         const pct = Math.round((cur / tot) * 100);
