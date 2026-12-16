@@ -527,6 +527,68 @@ function hitTest(px, py) {
 }
 
 /* ------------------------------------------------------------ background removal */
+function solveLinear(A, b) {
+  // A: n x n (array of arrays), b: n — gaussian elimination with partial pivot
+  const n = b.length;
+  const M = A.map((r, i) => r.concat([b[i]]));
+  for (let c = 0; c < n; c++) {
+    let piv = c;
+    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
+    if (Math.abs(M[piv][c]) < 1e-9) return null;
+    [M[c], M[piv]] = [M[piv], M[c]];
+    for (let r = 0; r < n; r++) {
+      if (r === c) continue;
+      const f = M[r][c] / M[c][c];
+      if (!f) continue;
+      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    }
+  }
+  return M.map((r, i) => r[n] / r[i][i]);
+}
+
+/* fit each colour channel as a smooth quadratic over the frame, using only the
+   border ring. A studio sweep or a vignette is not one flat colour, so a single
+   median fails on it; this models the gradient instead. */
+function backgroundModel(d, w, h) {
+  const rows = [];
+  const B = [[], [], []];
+  const step = Math.max(1, Math.floor((2 * w + 2 * h) / 2600));
+  const add = (x, y) => {
+    const nx = (x / w) * 2 - 1, ny = (y / h) * 2 - 1;
+    rows.push([1, nx, ny, nx * nx, ny * ny, nx * ny]);
+    const k = (y * w + x) * 4;
+    B[0].push(d[k]); B[1].push(d[k + 1]); B[2].push(d[k + 2]);
+  };
+  for (let x = 0; x < w; x += step) { add(x, 0); add(x, 1); add(x, h - 2); add(x, h - 1); }
+  for (let y = 0; y < h; y += step) { add(0, y); add(1, y); add(w - 2, y); add(w - 1, y); }
+
+  const n = 6;
+  const A = [];
+  for (let i = 0; i < n; i++) {
+    A.push(new Array(n).fill(0));
+    for (let j = 0; j < n; j++) {
+      let s = 0;
+      for (const r of rows) s += r[i] * r[j];
+      A[i][j] = s;
+    }
+  }
+  const coef = [0, 1, 2].map(ch => {
+    const bv = new Array(n).fill(0);
+    for (let i = 0; i < n; i++) {
+      let s = 0;
+      for (let k = 0; k < rows.length; k++) s += rows[k][i] * B[ch][k];
+      bv[i] = s;
+    }
+    return solveLinear(A, bv);
+  });
+  if (coef.some(c => !c)) return null;
+  return (x, y, ch) => {
+    const nx = (x / w) * 2 - 1, ny = (y / h) * 2 - 1;
+    const c = coef[ch];
+    return c[0] + c[1] * nx + c[2] * ny + c[3] * nx * nx + c[4] * ny * ny + c[5] * nx * ny;
+  };
+}
+
 async function removeBg(imgId, tol, feather) {
   const rec = IMGS.get(imgId);
   if (!rec) throw new Error('مفيش صورة');
@@ -542,51 +604,52 @@ async function removeBg(imgId, tol, feather) {
   const d = id.data;
   const N = w * h;
 
-  // median border colour
-  const rs = [], gs = [], bs = [];
-  for (let i = 0; i < w; i++) { rs.push(d[(i) * 4]); gs.push(d[i * 4 + 1]); bs.push(d[i * 4 + 2]); }
-  for (let j = 0; j < h; j++) {
-    const a = (j * w) * 4, b = (j * w + w - 1) * 4;
-    rs.push(d[a], d[b]); gs.push(d[a + 1], d[b + 1]); bs.push(d[a + 2], d[b + 2]);
-  }
-  const med = arr => { arr.sort((p, q) => p - q); return arr[Math.floor(arr.length / 2)]; };
-  const SR = med(rs), SG = med(gs), SB = med(bs);
+  const model = backgroundModel(d, w, h);
+  const T = Math.max(6, tol);
 
-  const T = Math.max(6, tol) * 2.4;
+  // how far each pixel is from the background it would have if nothing stood there
+  const nearBg = new Uint8Array(N);
+  for (let y = 0; y < h; y++) {
+    for (let xx = 0; xx < w; xx++) {
+      const k = (y * w + xx) * 4, i = y * w + xx;
+      let dr, dg, db;
+      if (model) {
+        dr = d[k] - model(xx, y, 0);
+        dg = d[k + 1] - model(xx, y, 1);
+        db = d[k + 2] - model(xx, y, 2);
+      } else {
+        dr = dg = db = 0;
+      }
+      const dist = Math.sqrt(dr * dr + dg * dg + db * db);
+      if (dist < T) nearBg[i] = 1;
+    }
+  }
+
+  // keep only what is reachable from the border, so a product that happens to
+  // share the background colour is not eaten from the inside
   const mask = new Uint8Array(N);
   const q = new Int32Array(N);
   let qh = 0, qt = 0;
-
-  const near = (i, r, g, b, t) => {
-    const dr = d[i * 4] - r, dg = d[i * 4 + 1] - g, db = d[i * 4 + 2] - b;
-    return (dr * dr + dg * dg + db * db) < t * t * 3;
-  };
-
-  const push = i => { if (!mask[i]) { mask[i] = 1; q[qt++] = i; } };
-  for (let i = 0; i < w; i++) { if (near(i, SR, SG, SB, T)) push(i); }
-  for (let j = 0; j < h; j++) {
-    const a = j * w, b = j * w + w - 1;
-    if (near(a, SR, SG, SB, T)) push(a);
-    if (near(b, SR, SG, SB, T)) push(b);
-  }
+  const push = i => { if (!mask[i] && nearBg[i]) { mask[i] = 1; q[qt++] = i; } };
+  for (let i = 0; i < w; i++) { push(i); push((h - 1) * w + i); }
+  for (let j = 0; j < h; j++) { push(j * w); push(j * w + w - 1); }
   while (qh < qt) {
     const i = q[qh++];
-    const cr = d[i * 4], cg = d[i * 4 + 1], cb = d[i * 4 + 2];
     const px = i % w, py = (i / w) | 0;
-    if (px > 0) { const n = i - 1; if (!mask[n] && near(n, cr, cg, cb, T * 0.75) && near(n, SR, SG, SB, T * 2.6)) push(n); }
-    if (px < w - 1) { const n = i + 1; if (!mask[n] && near(n, cr, cg, cb, T * 0.75) && near(n, SR, SG, SB, T * 2.6)) push(n); }
-    if (py > 0) { const n = i - w; if (!mask[n] && near(n, cr, cg, cb, T * 0.75) && near(n, SR, SG, SB, T * 2.6)) push(n); }
-    if (py < h - 1) { const n = i + w; if (!mask[n] && near(n, cr, cg, cb, T * 0.75) && near(n, SR, SG, SB, T * 2.6)) push(n); }
+    if (px > 0) push(i - 1);
+    if (px < w - 1) push(i + 1);
+    if (py > 0) push(i - w);
+    if (py < h - 1) push(i + w);
   }
 
-  // alpha = 0 where masked; erode 1px then feather so no background fringe survives
+  // alpha, then erode one pixel and feather so no background fringe survives
   const alpha = new Float32Array(N);
   for (let i = 0; i < N; i++) alpha[i] = mask[i] ? 0 : 1;
   for (let j = 1; j < h - 1; j++) {
     for (let i = 1; i < w - 1; i++) {
       const k = j * w + i;
       if (!alpha[k]) continue;
-      if (!alpha[k - 1] || !alpha[k + 1] || !alpha[k - w] || !alpha[k + w]) alpha[k] = 0.35;
+      if (!alpha[k - 1] || !alpha[k + 1] || !alpha[k - w] || !alpha[k + w]) alpha[k] = 0.3;
     }
   }
   const fr = Math.max(0, feather == null ? 2 : feather);
@@ -595,11 +658,11 @@ async function removeBg(imgId, tol, feather) {
   for (let i = 0; i < N; i++) d[i * 4 + 3] = Math.round(Math.max(0, Math.min(1, alpha[i])) * 255);
   x.putImageData(id, 0, 0);
 
-  const nidNew = nid('img');
+  const newId = nid('img');
   let dataUrl = '';
   try { dataUrl = c.toDataURL('image/png'); } catch (e) {}
-  IMGS.set(nidNew, { img: c, w, h, alpha: true, dataUrl, name: (rec.name || 'صورة') + ' (مفصولة)' });
-  return nidNew;
+  IMGS.set(newId, { img: c, w, h, alpha: true, dataUrl, name: (rec.name || 'صورة') + ' (مفصولة)' });
+  return newId;
 }
 
 /* ------------------------------------------------------------------- AI */
