@@ -281,7 +281,8 @@ function makeImageLayer(imgId, opts) {
   return Object.assign({
     id: nid('im'), type: 'image', imgId,
     x: state.w / 2, y: state.h * 0.52, scale: fit, rot: 0,
-    opacity: 1, visible: true, light: true,
+    opacity: 1, visible: true, light: false, cover: true,
+    frame: { on: false, radius: 0.035 },
     shadow: { on: true, op: 0.42, dy: 0.02 }
   }, opts || {});
 }
@@ -295,6 +296,52 @@ function makeTextLayer(text) {
   };
 }
 const byId = id => state.layers.find(l => l.id === id);
+
+/* lay a photo out as a finished post instead of a raw layer: a deliberate
+   margin, the photo as a framed panel, a headline above and a subline below,
+   all inside the grid of the artboard. */
+function applyPostTemplate(imgId, headline, sub) {
+  const W = state.w, H = state.h;
+  state.layers = state.layers.filter(l => l.type !== 'bg');
+  const bg = makeBg('beige');
+  state.layers.unshift(bg);
+
+  const rec = IMGS.get(imgId);
+  const marginX = 0.085, marginTop = 0.20, marginBottom = 0.145;
+  const panelW = W * (1 - marginX * 2);
+  const panelH = H * (1 - marginTop - marginBottom);
+  // panel keeps the photo's own aspect, inside the box
+  let pw = panelW, ph = pw * (rec.h / rec.w);
+  if (ph > panelH) { ph = panelH; pw = ph * (rec.w / rec.h); }
+
+  const L = makeImageLayer(imgId);
+  L.frame = { on: true, radius: 0.032 };
+  L.shadow = { on: false, op: 0, dy: 0 };
+  L.scale = pw / rec.w;
+  L.x = W / 2;
+  L.y = marginTop * H + ph / 2;
+  state.layers.push(L);
+
+  const head = makeTextLayer(headline || 'منتج جديد');
+  head.y = H * 0.115;
+  head.size = Math.round(H * 0.055);
+  head.color = '#1c1a17';
+  head.shadow = false;
+  head.maxW = 0.82;
+  state.layers.push(head);
+
+  const line = makeTextLayer(sub || 'اطلبه دلوقتي — الدفع عند الاستلام');
+  line.y = H * (1 - marginBottom / 2);
+  line.size = Math.round(H * 0.028);
+  line.weight = 700;
+  line.color = '#8a6f3d';
+  line.shadow = false;
+  line.maxW = 0.8;
+  state.layers.push(line);
+
+  state.sel = L.id;
+  return L;
+}
 
 /* ---------------------------------------------------------------- text */
 function textFont(L) {
@@ -441,6 +488,29 @@ function drawImageLayer(L) {
   ctx.globalAlpha = L.opacity == null ? 1 : L.opacity;
   ctx.translate(L.x, L.y);
   ctx.rotate(L.rot || 0);
+
+  if (L.frame && L.frame.on) {
+    const r = (L.frame.radius || 0.035) * state.w;
+    // soft cast shadow under the panel — never a hard rectangle
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.42)';
+    ctx.shadowBlur = state.w * 0.055;
+    ctx.shadowOffsetY = state.w * 0.022;
+    ctx.fillStyle = 'rgba(0,0,0,1)';
+    roundRect(ctx, -w / 2, -h / 2, w, h, r);
+    ctx.fill();
+    ctx.restore();
+    // photo, cover-fitted inside the rounded frame
+    ctx.save();
+    roundRect(ctx, -w / 2, -h / 2, w, h, r);
+    ctx.clip();
+    const sc = Math.max(w / rec.w, h / rec.h);
+    const dw = rec.w * sc, dh = rec.h * sc;
+    ctx.drawImage(rec.img, -dw / 2, -dh / 2, dw, dh);
+    ctx.restore();
+    ctx.restore();
+    return;
+  }
 
   if (L.shadow && L.shadow.on) {
     const sh = shadowBitmap(L.imgId);
