@@ -390,6 +390,7 @@ function roundRect(g, x, y, w, h, r) {
 function render(chrome) {
   const w = state.w, h = state.h;
   if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
+  if (typeof fitCanvas === 'function') fitCanvas();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
