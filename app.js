@@ -543,7 +543,7 @@ function solveLinear(A, b) {
       for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
     }
   }
-  return M.map((r, i) => r[n] / r[i][i]);
+  return M.map((r, i) => r[n] / M[i][i]);
 }
 
 /* fit each colour channel as a smooth quadratic over the frame, using only the
