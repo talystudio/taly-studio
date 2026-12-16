@@ -368,30 +368,77 @@ function sceneSheet() {
 }
 
 /* ----------------------------------------------------------- image tools */
+let ML_PROMISE = null;
+function loadML(onStep) {
+  if (!ML_PROMISE) {
+    if (onStep) onStep('بنجهّز…', 2);
+    ML_PROMISE = import('https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/dist/index.mjs');
+    ML_PROMISE.catch(() => { ML_PROMISE = null; });
+  }
+  return ML_PROMISE;
+}
+
+function progShow(title) {
+  $('#progTitle').textContent = title;
+  $('#progBar').style.width = '0%';
+  $('#progNote').textContent = 'أول مرة بس. الموديل بيتحمّل مرة واحدة وبيتحفظ على الموبايل، بعدها بيشتغل من غير نت.';
+  $('#progRetry').style.display = 'none';
+  $('#prog').classList.add('on');
+}
+function progSet(pct, note) {
+  $('#progBar').style.width = Math.max(2, Math.min(100, pct)) + '%';
+  if (note) $('#progNote').textContent = note;
+}
+function progFail(msg, retry) {
+  $('#progTitle').textContent = msg;
+  $('#progNote').textContent = 'التحميل أو المعالجة وقفت. لو النت ضعيف جرّب تاني — الموديل بيكمّل من حيث وقف.';
+  const b = $('#progRetry');
+  b.style.display = 'inline-flex';
+  b.onclick = () => { $('#prog').classList.remove('on'); retry(); };
+}
+function progHide() { $('#prog').classList.remove('on'); }
+
+async function runCutout(L) {
+  progShow('بنجهّز الموديل…');
+  try {
+    const mod = await loadML();
+    const rec = IMGS.get(L.imgId);
+    if (!rec) throw new Error('مفيش صورة');
+    const blob = await new Promise(r => rec.img.toBlob(r, 'image/png'));
+    progSet(35, 'الموديل شغال على الصورة…');
+    const out = await mod.removeBackground(blob, {
+      model: 'isnet_quint8',
+      progress: (key, cur, tot) => {
+        if (!tot) return;
+        const pct = Math.round((cur / tot) * 100);
+        if (key && key.indexOf('fetch') === 0) progSet(5 + pct * 0.55, 'بيحمّل الموديل… ' + pct + '%');
+        else progSet(5 + pct * 0.55);
+      }
+    });
+    progSet(92, 'بينضّف الحواف…');
+    const im = await loadImageFromBlob(out);
+    pushUndo();
+    const id = registerImage(im, (rec.name || 'صورة') + ' (مفصولة)');
+    L.imgId = id;
+    L.shadow.on = true;
+    L.opacity = 1;
+    SHADOW_CACHE.delete(id);
+    LIT_CACHE.delete(id);
+    commit();
+    progHide();
+    closeSheet();
+    toast('اتفصلت. اختار «مشهد» تحطها في خلفية بضوء وظل.');
+  } catch (e) {
+    progFail('التفريغ مشي', () => runCutout(L));
+  }
+}
+
 function cutoutSheet(L) {
   openSheet('تفريغ الخلفية', body => {
-    body.appendChild(el('div', 'note', 'بيشيل الأرضية السادة (أبيض، رمادي، لون واحد). كل ما تزوّد الحساسية بيشيل أكتر، ولو زوّدت قوي ممكن ياكل من المنتج.'));
-    let tol = 26, feather = 2;
-    body.appendChild(range('الحساسية', 8, 70, 1, tol, v => { tol = v; }));
-    body.appendChild(range('نعومة الحواف', 0, 5, 1, feather, v => { feather = v; }));
-    const go = chip('نفّذ', true, async () => {
-      busy(true, 'بيفصل المنتج…');
-      try {
-        const newId = await removeBg(L.imgId, tol, feather);
-        pushUndo();
-        L.imgId = newId;
-        L.shadow.on = true;
-        SHADOW_CACHE.delete(newId);
-        LIT_CACHE.delete(newId);
-        commit();
-        closeSheet();
-        toast('اتفصل. اختار «مشهد» تحطه في خلفية بضوء وظل.');
-      } catch (e) {
-        toast(e.message || 'فشل التفريغ');
-      } finally { busy(false); }
-    });
-    const row = el('div', 'row'); row.style.marginTop = '14px';
-    row.appendChild(go);
+    body.appendChild(el('div', 'note', 'بيشيل الخلفية من أي صورة — مش لازم خلفية سادة. أول مرة بس بينزّل موديل صغير وبيتحفظ على الموبايل.'));
+    const row = el('div', 'row');
+    row.style.marginTop = '14px';
+    row.appendChild(chip('نفّذ', true, () => { closeSheet(); runCutout(L); }));
     body.appendChild(row);
   });
 }
