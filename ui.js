@@ -431,7 +431,9 @@ async function runCutout(L) {
     pushUndo();
     const id = registerImage(im, (rec.name || 'صورة') + ' (مفصولة)');
     L.imgId = id;
+    L.frame = { on: false, radius: 0.032 };
     L.shadow.on = true;
+    L.light = true;
     L.opacity = 1;
     SHADOW_CACHE.delete(id);
     LIT_CACHE.delete(id);
