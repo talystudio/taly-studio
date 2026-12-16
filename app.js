@@ -518,10 +518,11 @@ function drawImageLayer(L) {
     // keep the subject in the frame, not the geometric centre of the photo
     const fx = rec.focal ? rec.focal.x : 0.5;
     const fy = rec.focal ? rec.focal.y : 0.5;
+    // the focal point lands on the panel centre; the frame stays covered
     let ox = -fx * dw;
     let oy = -fy * dh;
-    ox = Math.min(0, Math.max(w - dw, ox));
-    oy = Math.min(0, Math.max(h - dh, oy));
+    ox = Math.min(-w / 2, Math.max(w / 2 - dw, ox));
+    oy = Math.min(-h / 2, Math.max(h / 2 - dh, oy));
     ctx.drawImage(rec.img, ox, oy, dw, dh);
     ctx.restore();
     ctx.restore();
@@ -844,4 +845,4 @@ function loadProject() {
     UID = o.uid || UID;
     return true;
   } catch (e) { return false; }
-}
+      }
