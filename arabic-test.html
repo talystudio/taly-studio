@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>اختبار تشكيل العربي على الكانفاس — استوديو تالي</title>
+<title>اختبار تشكيل العربي على الكانفاس</title>
 <meta name="theme-color" content="#0e0f11">
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -27,7 +27,7 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>اختبار تشكيل العربي على الكانفاس — <b>استوديو تالي</b></h1>
+  <h1>اختبار تشكيل العربي على الكانفاس</h1>
   <p class="sub">نفس الكلام ده مرسوم على canvas بـ fillText، مش HTML. اللي تحت بيقيس إن الحروف اتوصلت واتشكلت صح.</p>
   <canvas id="c" width="1080" height="1820"></canvas>
   <div class="diag" id="diag"></div>
@@ -40,9 +40,9 @@ const ctx = cvs.getContext('2d');
 const GOLD = '#c9a24b';
 
 const SAMPLES = {
-  head:   'عروض الشتاء على تالي ستور',
+  head:   'عروض الشتاء على المتجر',
   sub:    '٣ قطع بـ ٥٠٠ جنيه — توصيل لكل المحافظات',
-  mixed:  'TALY-34 كارديجان مخطط — ٦٥٠ جنيه',
+  mixed:  'SKU-34 كارديجان مخطط — ٦٥٠ جنيه',
   body:   'المقاسات من S لـ XL، والألوان المتاحة أسود وبيج وكحلي. الطلب على واتساب والدفع عند الاستلام.',
   fonts:  'خصم ٢٠٪ على أول طلب',
   lig:    'لا'
@@ -88,7 +88,7 @@ function drawAll(){
 
   ctx.font = '700 26px Cairo, sans-serif'; ctx.fillStyle = GOLD;
   ctx.direction = 'rtl'; ctx.textAlign = 'right';
-  ctx.fillText('TALY STORE', W-pad, 128);
+  ctx.fillText('STUDIO', W-pad, 128);
 
   let hy = 268;
   wrap(SAMPLES.head, W - pad * 2, 84, 900, 'Cairo').forEach(l => {
@@ -136,7 +136,7 @@ function drawAll(){
   }
 
   ctx.font = '600 24px Cairo, sans-serif'; ctx.fillStyle = '#6f7378'; ctx.direction='rtl'; ctx.textAlign='center';
-  ctx.fillText('استوديو تالي — اختبار تشكيل العربي على الكانفاس', W/2, H-56);
+  ctx.fillText('اختبار تشكيل العربي على الكانفاس', W/2, H-56);
 }
 
 function measureProof(){
