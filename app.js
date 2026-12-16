@@ -361,6 +361,99 @@ function latinFontFor(L) {
   return L.font === 'Cairo' || L.font === 'Tajawal' || L.font === 'Almarai' || L.font === 'Amiri' ? 'Inter' : L.font;
 }
 
+/* ---------------------------------------------------------- composition */
+/* the prompt builds the composition, not just the backdrop: palette, layout,
+   hierarchy and type scale all come out of what was asked for. */
+const PALETTES = {
+  cream: { bg: 'beige',  ink: '#1b1710', accent: '#8a6f3d', sub: '#6b5636' },
+  noir:  { bg: 'black',  ink: '#f6f2e9', accent: '#c9a24b', sub: '#d8c79a' },
+  sand:  { bg: 'studio', ink: '#241f19', accent: '#9a7b4f', sub: '#7a6242' },
+  slate: { bg: 'marble', ink: '#171a1d', accent: '#4a5a63', sub: '#5c6b73' },
+  wood:  { bg: 'wood',   ink: '#fdf7ee', accent: '#e8c98a', sub: '#f0dfbe' }
+};
+
+function headlineFromPrompt(prompt, lang) {
+  const quoted = String(prompt).match(/["“]([^"”]{3,60})["”]/);
+  if (quoted) return quoted[1];
+  const stopEn = /\b(a|an|the|for|with|of|and|to|in|on|poster|design|image|photo|background|style|look)\b/gi;
+  const stopAr = /(بوستر|تصميم|صورة|خلفية|عن|مع|في|من|ستايل|شكل)/g;
+  const words = String(prompt).replace(lang === 'en' ? stopEn : stopAr, ' ')
+    .split(/[،,\s]+/).filter(w => w.length > 1).slice(0, 4);
+  let h = words.join(' ').trim();
+  if (!h) return lang === 'en' ? 'YOUR HEADLINE' : 'عنوانك هنا';
+  return lang === 'en' ? h.toUpperCase() : h;
+}
+
+function composeFromPrompt(prompt, imgIds) {
+  const lang = detectLang(prompt);
+  state.lang = lang;
+  const p = String(prompt).toLowerCase();
+  const has = ws => ws.some(w => p.includes(w));
+
+  let pal = 'cream';
+  if (has(['luxury', 'gold', 'elegant', 'فخم', 'ذهبي', 'راقي', 'ليل', 'dark', 'black', 'أسود'])) pal = 'noir';
+  else if (has(['warm', 'wood', 'دافئ', 'خشب', 'ترابي', 'بني'])) pal = 'wood';
+  else if (has(['marble', 'minimal', 'clean', 'رخام', 'نظيف', 'بسيط', 'هادئ'])) pal = 'slate';
+  else if (has(['sale', 'offer', 'discount', 'عرض', 'خصم', 'تخفيض'])) pal = 'sand';
+  const P = PALETTES[pal];
+
+  // format from the prompt
+  if (has(['story', 'ستوري', 'ريلز', 'reel', 'tiktok'])) { state.sizeId = 'story'; state.w = 1080; state.h = 1920; }
+  else if (has(['square', 'مربع', 'انستجرام'])) { state.sizeId = 'square'; state.w = 1080; state.h = 1080; }
+  else { state.sizeId = 'post'; state.w = 1080; state.h = 1350; }
+  if (typeof syncSizeChips === 'function') syncSizeChips();
+
+  const W = state.w, H = state.h;
+  const head = headlineFromPrompt(prompt, lang);
+  const poster = !imgIds || !imgIds.length;
+
+  state.layers = [];
+  state.layers.push(makeBg(P.bg));
+
+  if (!poster) {
+    if (imgIds.length > 1) return applyGridTemplate(imgIds, head, lang === 'en' ? 'A short line underneath' : 'سطر صغير تحت');
+    const L = applyPostTemplate(imgIds[0], head, lang === 'en' ? 'A short line underneath' : 'سطر صغير تحت');
+    const bg = state.layers.find(l => l.type === 'bg'); if (bg) bg.preset = P.bg;
+    state.layers.filter(l => l.type === 'text').forEach((t, i) => {
+      t.color = i === 0 ? P.ink : P.sub;
+    });
+    return L;
+  }
+
+  // type-led poster: the words carry the design
+  const h1 = makeTextLayer(head);
+  h1.y = H * 0.46;
+  h1.size = Math.round(H * (lang === 'en' ? 0.105 : 0.098));
+  h1.weight = 900;
+  h1.color = P.ink;
+  h1.shadow = false;
+  h1.maxW = 0.8;
+  h1.rule = true;
+  h1.ruleColor = P.accent;
+  state.layers.push(h1);
+
+  const sub = makeTextLayer(lang === 'en' ? 'A short line underneath' : 'سطر صغير تحت');
+  sub.y = H * 0.62;
+  sub.size = Math.round(H * 0.028);
+  sub.weight = 600;
+  sub.color = P.sub;
+  sub.shadow = false;
+  sub.maxW = 0.66;
+  state.layers.push(sub);
+
+  const mark = makeTextLayer(lang === 'en' ? 'STUDIO' : 'استوديو');
+  mark.y = H * 0.925;
+  mark.size = Math.round(H * 0.018);
+  mark.weight = 700;
+  mark.color = P.accent;
+  mark.shadow = false;
+  mark.maxW = 0.5;
+  state.layers.push(mark);
+
+  state.sel = null;
+  return h1;
+}
+
 /* several references, one design: the photos share the frame instead of one
    being the hero and the rest ignored. */
 function applyGridTemplate(imgIds, headline, sub) {
@@ -450,6 +543,34 @@ function wrapText(text, maxW) {
   return out;
 }
 
+/* what is actually behind this text? sample the canvas and, if the contrast is
+   too low to read, put a scrim under the block so the type always holds. */
+function sampleLuma(cx, cy, w, h) {
+  try {
+    const x0 = Math.max(0, Math.floor(cx - w / 2));
+    const y0 = Math.max(0, Math.floor(cy - h / 2));
+    const ww = Math.min(state.w - x0, Math.floor(w));
+    const hh = Math.min(state.h - y0, Math.floor(h));
+    if (ww <= 0 || hh <= 0) return null;
+    const d = ctx.getImageData(x0, y0, ww, hh).data;
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i += 4 * 11) {
+      sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+      n++;
+    }
+    return n ? sum / n : null;
+  } catch (e) { return null; }
+}
+
+function luminanceOf(css) {
+  const m = String(css || '#fff').match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return 0.5;
+  const v = parseInt(m[1], 16);
+  const r = ((v >> 16) & 255) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255;
+  const f = c => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+}
+
 function drawText(L) {
   ctx.save();
   ctx.direction = (L.dir || 'rtl') === 'ltr' ? 'ltr' : 'rtl';
@@ -475,6 +596,23 @@ function drawText(L) {
   ctx.globalAlpha = L.opacity == null ? 1 : L.opacity;
   ctx.textAlign = L.align === 'right' ? 'right' : L.align === 'left' ? 'left' : 'center';
   const ax = L.align === 'right' ? maxW / 2 : L.align === 'left' ? -maxW / 2 : 0;
+
+  // contrast guard: read what is behind the block, then fix it if it cannot be read
+  const bgL = sampleLuma(L.x, L.y, maxW, totalH + size * 0.5);
+  const fgL = luminanceOf(L.color);
+  let scrim = null;
+  if (bgL != null) {
+    const ratio = (Math.max(bgL, fgL) + 0.05) / (Math.min(bgL, fgL) + 0.05);
+    if (ratio < 3.2) scrim = bgL > 0.5 ? 'rgba(12,10,8,.52)' : 'rgba(255,252,246,.62)';
+  }
+  if (scrim) {
+    ctx.save();
+    ctx.fillStyle = scrim;
+    const padX = size * 0.42, padY = size * 0.30;
+    roundRect(ctx, -maxW / 2 - padX, -totalH / 2 - padY, maxW + padX * 2, totalH + padY * 2, size * 0.22);
+    ctx.fill();
+    ctx.restore();
+  }
 
   let fill = L.color;
   if (L.grad) {
